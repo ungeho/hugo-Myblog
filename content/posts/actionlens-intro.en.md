@@ -2,8 +2,8 @@
 title = "ActionLens: See the Area, Potency and Healing of Your FFXIV Actions in the Tooltip"
 date = 2026-12-23T17:00:00+09:00
 draft = false
-description = "A guide to ActionLens, a Dalamud plugin for FFXIV. It adds area figures, AoE break-even target counts, damage- and heal-over-time totals and estimated healing to action tooltips. Covers installation, settings, the area preview and the healing simulation."
-summary = "A guide to ActionLens, a Dalamud plugin for FFXIV. It adds area figures, AoE break-even target counts, damage- and heal-over-time totals and estimated healing to action tooltips. Covers installation, settings, the area preview and the healing simulation."
+description = "A guide to ActionLens, a Dalamud plugin for FFXIV. It adds area figures, AoE break-even target counts, damage- and heal-over-time totals, estimated healing, and the timing and destination of movement skills to action tooltips. Covers installation, settings, the area preview and the healing simulation."
+summary = "A guide to ActionLens, a Dalamud plugin for FFXIV. It adds area figures, AoE break-even target counts, damage- and heal-over-time totals, estimated healing, and the timing and destination of movement skills to action tooltips. Covers installation, settings, the area preview and the healing simulation."
 categories = ["FFXIV"]
 tags = ["FFXIV", "Dalamud", "ActionLens", "AoE", "Tooltip", "Healer", "Action Area", "Potency Comparison", "Healing", "CSharp", "Direct3D 11", "Personal Project", "AI-Assisted Development"]
 series = ["Dalamud Plugins"]
@@ -23,6 +23,7 @@ The content was checked against the source code, README and development notes of
 {{< summary title="Quick Summary" >}}
 - `ActionLens` is a Dalamud plugin that adds area figures, potency comparisons and estimated healing to FFXIV action tooltips
 - Hover over an action to see how many targets make an AoE worthwhile, or roughly how much a heal restores
+- For movement skills, it shows measured values for when you start moving, when you arrive and where you stop
 - It also includes an area preview you can drag around, and a simulation that compares healing between gear sets
 - It never automates actions, and it does not show enemy attack areas or telegraphs
 {{< /summary >}}
@@ -42,8 +43,9 @@ FFXIV tooltips already list an action's potency and range. Even so, some things 
 - How many targets does an AoE need to beat a single-target action? What if its potency drops after the first target?
 - What does a heal over time add up to if it runs its full duration?
 - With my current gear, roughly how much HP does this heal restore?
+- After I use a movement skill, when do I start moving, and where do I stop?
 
-You can work all of this out or look it up. But doing so again every time level sync changes your actions, or whenever you return to a job after a break, gets tedious.
+You can work most of this out, look it up or measure it yourself. But doing so again every time level sync changes your actions, or whenever you return to a job after a break, gets tedious.
 
 So I made a plugin that **puts the information you need right where you are already looking**. The goal is to make actions easier to understand. It does not play for you or tell you which button to press next.
 
@@ -59,7 +61,7 @@ You need [XIVLauncher](https://goatcorp.github.io/) with Dalamud enabled. Action
 
 {{< section_label tone="blue" >}}Repository URL{{< /section_label >}}
 
-```text
+```url
 https://raw.githubusercontent.com/ungeho/MyDalamudPlugins/master/pluginmaster.json
 ```
 
@@ -98,7 +100,7 @@ The numbers mean:
 2. **Potency comparison**: how many targets it takes to beat other actions
 3. **Relative potency**: a multiplier against a commonly used AoE action
 4. **Falloff**: potency on additional targets, and totals by target count
-5. **Application delay**: roughly how long the effect takes to apply after use. By default this appears only for important actions, so for Afflatus Misery you need to change the setting
+5. **Application delay**: the time from the notification of the action's result to the notification that updates HP and statuses. It is not the time since you used the action ([explained below](#time-between-use-and-effect)). By default this appears only for important actions, so for Afflatus Misery you need to change the setting
 6. **Area figure**: the shape, and where you and the target are
 
 Not every line appears every time. Only what applies to the action, and what there is data for, is shown.
@@ -113,14 +115,26 @@ You can choose how much to show.
 | Detailed | Conditions, evidence and multipliers for each target count |
 | Developer | Investigating problems; shows internal data as well |
 
-For the same Afflatus Misery, the Detailed mode adds information such as this:
+Here is the same Afflatus Misery in the Detailed mode.
 
-| Added information | For Afflatus Misery |
-|---|---|
-| Range | 25y |
-| Relative potency | 9.33×, 7.00×, 6.22×, 5.83×, 5.60× (1 to 5 targets) |
-| Conditions | Number of enemies hit, and that values are theoretical |
-| Evidence | Which records the application delay comes from |
+{{< collapse summary="See an example of the Detailed mode" >}}
+```text
+Area: Circle centered on target, radius 5y
+Range: 25y
+Blood Lily ready: Higher potency than Glare III and Holy III at any target count
+From 3 Lilies (per GCD over 4): Equal potency to Glare III with 1 target(s); Higher total potency than Glare III with 2+ targets. Higher potency than Holy III at any target count
+Potency comparison (of N enemies, AoE actions hit all N, single-target actions hit 1)
+ ・Reverses at: never
+Based on description potency only (excludes buffs, additional effects and resources; not an optimal-action judgement)
+Relative potency with Holy III as 1.00 (same number of targets; AoE hits every enemy)
+ ・Ratio: 1 target: 9.33, 2: 7.00, 3: 6.22, 4: 5.83, 5: 5.60
+ ・Method: One GCD each
+Falloff: first target 1400, others 700 (50%); total 2100 with 2, 2800 with 3
+Application delay: about 0.58s (measured on one target)
+ActionEffect→EffectResult time difference in ACT logs
+Delay is based on records where the effect applied to a single target (not verified for multiple targets)
+```
+{{< /collapse >}}
 
 If the detailed view feels long, you can turn off the calculation basis, detailed conditions, supplementary notes and glossary separately. Results, the conditions they depend on, and important notes such as "unverified" always stay.
 
@@ -181,19 +195,19 @@ vs Holy III: 6.22× (3 targets), 5.60× (5 targets)
 ```
 
 > [!IMPORTANT] "Higher potency" does not mean "use this"
-> Comparisons are **theoretical values based only on the potency in the descriptions**. AoE actions are assumed to hit every enemy in the stated count. Buffs, additional effects, resource generation and how often a cooldown is available are not included. The result does not guarantee an optimal rotation. Treat it as one piece of information.
+> Comparisons are **theoretical values based only on the potency in the descriptions**. AoE actions are assumed to hit every enemy in the stated count. Buffs, additional effects, resource generation and how often a cooldown is available are not included. Even when a comparison includes damage over time, it leaves out the increase per tick from Spell Speed or Skill Speed. The result does not guarantee an optimal rotation. Treat it as one piece of information.
 
 ## Totals for falloff, multiple hits and effects over time
 
 ActionLens does the arithmetic you would otherwise do in your head.
 
-| Type | Example | Total shown |
+| Type | Example | What it shows |
 |---|---|---|
-| Falloff | Shoha | 640, others 384; 1024 with 2, 1408 with 3 |
-| Multiple hits | Dream Within a Dream | 540 (180 × 3 hits) |
-| Damage over time | Dia | 935 (85 initial + 85 ×10 ticks) [assumed] |
-| Heal over time | Medica III | 1125 (250 initial + 175 ×5 ticks) [assumed] |
-| Placed heal | Asylum | 990 (110 initial + 110 ×8 ticks) [measured] |
+| Falloff | Shoha | First target 640, others 384 (60%); total 1024 with 2, 1408 with 3 |
+| Multiple hits | Dream Within a Dream | Total potency: 540 (180 × 3 hits) |
+| Damage over time | Dia | Total potency: 935 (85 initial + 85 ×10 over time) [assumed] |
+| Heal over time | Medica III | Total cure potency: 1125 (250 initial + 175 ×5 over time) [assumed] |
+| Placed heal | Asylum | Total cure potency: 990 (110 on placement + 110 ×8 over time) [measured] |
 
 For effects over time, the thing to watch is the **number of ticks**. Descriptions give only a duration, and the actual number of ticks can vary by action. A mark therefore shows where the number comes from.
 
@@ -204,6 +218,9 @@ For effects over time, the thing to watch is the **number of ticks**. Descriptio
 {{< /term_card >}}
 
 Totals assume the effect runs to the end. If the enemy dies or leaves the area early, you get less.
+
+> [!NOTE] Speed is not included
+> Each tick of damage over time (DoT) and healing over time (HoT) grows with Spell Speed or Skill Speed. The total potency and total cure potency shown here are **simply the potency in the description multiplied by the number of ticks and added up**, without that increase. They are not the same as the "estimated healing" in the next section.
 
 ## Estimated healing and barriers
 
@@ -230,35 +247,197 @@ Adloquium    Est. healing: 23.29k ± 0.70k
 - How much damage a barrier really absorbs (unverified)
 {{< /compare >}}
 
+### How it differs from "Total cure potency"
+
+Estimated healing is not just the total cure potency converted into HP. **Each HoT tick includes the speed bonus.**
+
+| Shown as | Medica III example | Speed bonus |
+|---|---|---|
+| Total cure potency | 1125 (250 initial + 175 ×5 over time) | Not included. Stays the same whatever your stats are |
+| Estimated healing | 89.78k ± 4.13k | Included in the 175 ×5 over time, but not in the 250 initial |
+
+This example assumes 1200 Spell Speed, which makes the healing over time 1.036 times as large.
+
+Healers and casters use Spell Speed, and other jobs use Skill Speed. The result was consistent with measurements on healers, but the effect of Skill Speed is unverified. ActionLens does not estimate DoT damage, so it never shows a DoT value that includes the speed bonus.
+
+### What can be estimated
+
 The calculation uses **provisional coefficients** based on in-game measurements. It supports effective levels 70–79, 90 and 100, and shows no estimate at other levels. If an untested condition is involved, the value is marked `[unverified conditions]`.
 
 ## Time between use and effect
 
-There is a short gap between pressing a button and the damage or mitigation taking effect. ActionLens shows approximate times for actions that could be measured.
+There is a short gap between pressing a button and the damage or mitigation taking effect. How long that gap is depends on **where you start and stop measuring**. The key press, the input handling inside the game, the use request, ActionEffect, and the moment an effect applies or a movement starts are **all different points in time**.
 
-{{< gallery columns="3" >}}
-{{< term_card term="Application delay" tone="yellow" >}}
-Tomahawk  
-`Application delay: about 0.71s`  
-`To land at 0: use at about 0.8s left`
-{{< /term_card >}}
-{{< term_card term="Defense timing" tone="blue" >}}
-Reprisal  
+![Five points in time in a row: key press, input handling inside the game, use request, ActionEffect and EffectResult. The time from the key press to the input handling is not measured. Movement times start at the use request, and the application delay runs from ActionEffect to EffectResult](/images/posts/actionlens/move-clock-en.png "Illustration. Lengths are not to scale")
+
+| Point in time | What happens | How ActionLens uses it |
+|---|---|---|
+| Key press | The physical input on a key or mouse | **Not measured** |
+| Input handling inside the game | The game receives the input and starts processing the action | The earliest point recorded. The wait for a queued action starts here |
+| Use request | The game sends a request to use the action | Starting point of the **movement skill times** |
+| ActionEffect | Notification of the action's result, including the damage amount | Starting point of the **application delay** |
+| EffectResult | Notification that updates HP and statuses. The HP on your screen changes with it | End point of the **application delay** |
+
+ActionEffect and EffectResult are both **notifications that can be observed from outside**. The moment when the server internally judges a hit or damage cannot be observed, so ActionLens does not treat them as the same thing.
+
+### From the key press to ActionEffect
+
+Even an instant action, one without a cast time, does not give its result the moment you press the key. These are the times recorded with ActionLens.
+
+| Interval | Observed time |
+|---|---|
+| Key press → input handling | **Not measured** |
+| Input handling → use request (not queued) | Almost 0s (4.3ms at most in 217 uses) |
+| Input handling → use request (queued) | Median 383ms, maximum 596ms (341 uses) |
+| Use request → ActionEffect (instant, not queued) | Median 56ms, **maximum 131ms** (216 uses) |
+
+None of these intervals is part of the application delay. Movement times count from the use request, so they leave out everything before it, and you do not need to add the time from the use request to ActionEffect.
+
+Queuing means pressing a key before the animation lock or recast of the previous action has ended. In that case **the use request itself goes out later**, so ActionEffect and any movement after it all shift back together.
+
+> [!NOTE] Conditions and limits of these values
+> - The time from physically pressing a key to the start of the input handling inside the game is not measured. Delays from the keyboard, the mouse or frame timing before that point are not part of any value above
+> - The values were recorded on one network connection, with other plugins loaded that can affect how input is handled
+> - The times are when this PC processed each notification. Network latency, server processing and frame timing are mixed together and cannot be separated
+> - 131ms is the largest value observed, not an upper limit. Across 571 uses that include queued actions, the largest was about 170ms. Other connections may take longer
+
+### The application delay is not "time since use"
+
+The "Application delay" in the tooltip is the **difference between the times of ActionEffect and EffectResult** in ACT logs. It includes neither the wait for a queued action nor the wait between the use request and ActionEffect.
+
+Tomahawk makes the difference clear.
+
+| Time measured | Tomahawk | How it was measured |
+|---|---|---|
+| Application delay (ActionEffect → EffectResult) | about 0.71s | 930 uses in ACT logs. Nearly the same every time |
+| Use request → EffectResult | 0.74–0.83s | 29 uses measured with ActionLens. Varies with the network connection |
+
+The second value **already includes** the time from the use request to ActionEffect.
+
+If you want your opening Tomahawk to land exactly when the countdown reaches zero, you need the second value. For the four tank ranged attacks, ActionLens therefore shows a guide based on it on a separate line.
+
+```text
+Application delay: about 0.71s
+To land at 0: use at about 0.8s left
+```
+
+This guide is a reference value measured on one network connection. The attack can land slightly before or after zero. It applies when the attack is your first action and is not queued, and it does not include the time from the key press until the game handles the input.
+
+> [!TIP] Do not count the same wait twice
+> "About 0.8s left" already contains both the time from the use request to ActionEffect and the application delay. Adding 0.71s or 131ms to it would count the same time twice.
+
+### When does mitigation start?
+
+For defensive actions, the tooltip shows **when the mitigation or barrier is applied** instead of the EffectResult time. There are two types.
+
+{{< compare left="Applied when the use is accepted" right="Applied slightly later" >}}
+**Divine Veil**  
+`Defense starts: when the use is accepted`
+
+This means the time of ActionEffect, not the moment you press the button.
+<!--split-->
+**Reprisal**  
 `Defense delay: about 0.62-0.67s (first enemy)`
-{{< /term_card >}}
-{{< term_card term="Movement skills" tone="lavender" >}}
-Primal Rend  
-`starts about 0.72s / ends about 1.09s (reference value)`
-{{< /term_card >}}
-{{< /gallery >}}
 
-- **Application delay** is the difference between the times at which ACT logs record the action and its effect. By default it appears only for tank ranged attacks and defensive actions. You can change it to "All measured actions" or "Hidden".
-- **To land at 0** is a reference for landing a tank's ranged attack exactly when the countdown reaches zero. It covers four actions. It was measured on a single network connection, so expect some difference in yours.
-- **Defense timing** is when mitigation starts working. Some actions work as soon as the game accepts the use, others slightly later, and the tooltip tells them apart.
-- **Movement skills** show when movement starts and ends, and where you stop. 28 actions have been measured.
+This is counted from ActionEffect. With several enemies, each one after the first gets it slightly later.
+{{< /compare >}}
+
+By default, the application delay appears only for **tank ranged attacks and defensive actions**. You can change it to "All measured actions" or "Hidden" in the settings.
 
 > [!CAUTION] Leave yourself a margin
 > All times are approximate and come from the environment they were measured in. They do not guarantee that a last-moment mitigation will work. Actions that have not been measured show nothing.
+
+## How movement skills move
+
+For movement skills, the tooltip shows **when you start moving, when you arrive and where you go**. 28 actions have been measured.
+
+```text
+Movement (from use): starts about 0.72s / ends about 1.09s (reference value)
+Destination: about 0.5m short of the edge of the target's hitbox
+```
+
+This is Primal Rend. The times start at the **use request**, and show when your position in your own game client (the client position) starts to change and when it stops. The tooltip writes these distances in `m`, which are the same length as yalms.
+
+**You do not start moving the moment you press the key.** This is the order of events.
+
+{{< steps >}}
+1. **You press the key**  
+   You do not move yet. The time until the game handles the input is not measured. If the action is queued, it then waits until the use request goes out (up to about 0.6s in the measurements). The tooltip times include neither of these.
+2. **The use request goes out**  
+   The tooltip times start here. You still do not move right away.
+3. **You start moving (starts)**  
+   For Primal Rend, this is about 0.72s after the use request.
+4. **You stop (ends)**  
+   This is about 1.09s after the use request. It is not counted from the start of the movement, so do not add it to 0.72s.
+{{< /steps >}}
+
+ActionEffect has no fixed place in this order. With Hissatsu: Gyoten and Elusive Jump, for example, the movement sometimes started before ActionEffect arrived. So **you do not need to add the time from the use request to ActionEffect (such as the 131ms maximum) to the movement times.** Only two things come before the starting point: the wait for a queued action, and the unmeasured time from the key press to the input handling.
+
+### Two gap closers can move very differently
+
+Compare Onslaught and Primal Rend, both gap closers for Warrior.
+
+| | Onslaught | Primal Rend |
+|---|---|---|
+| Movement starts (from the use request) | about 0.08–0.16s | about 0.72s |
+| Movement ends (from the use request) | about 0.37–0.41s | about 1.09s |
+| Time spent moving | about 0.22–0.31s | about 0.35–0.38s |
+| Destination | about 0.5m short of the edge of the target's hitbox | about 0.5m short of the edge of the target's hitbox |
+| ActionEffect → EffectResult (ACT logs) | about 0.62–0.67s | about 1.15–1.20s |
+| Movement measurements | 17 uses | 8 uses (fewer than 10, so marked as a reference value) |
+
+Both stop at the same kind of place, and they spend a similar time moving. The big difference is **how long they wait before moving**. After the use request, Onslaught moves in about 0.1 seconds. Primal Rend stays where it is for about 0.7 seconds, then leaps in.
+
+The arrival time also hardly changes when you use them from farther away. Primal Rend arrived after about 1.1 seconds both from about 3 yalms and from about 19 yalms, because you move faster over a longer distance.
+
+With other gap closers alongside, the difference in the start is easy to see.
+
+![Start and arrival times of six gap closers. Hissatsu: Gyoten 0.06s to 0.35s, Onslaught 0.08–0.16s to 0.37–0.41s, Intervene 0.28s to 0.45s, Shadowstride 0.21s to 0.54s, Primal Rend 0.72s to 1.09s, Stardiver 0.79s to 1.11–1.14s](/images/posts/actionlens/move-times-en.png "Illustration. Made from values measured with ActionLens")
+
+> [!TIP] You cannot add the end of the movement and the application delay
+> The tooltip of Intervene shows `Application delay: about 0.44s` next to `ends about 0.45s`. The numbers look alike, but the first counts from ActionEffect in ACT logs, and the second from the use request measured with ActionLens. The starting points and the clocks are different, so they cannot be added or subtracted.
+>
+> Damage does not land at the moment you arrive, either. EffectResult was processed about 0.28–0.39s after the movement ended for Onslaught, and about 0.09–0.18s after it for Primal Rend. Some actions, such as Hissatsu: Yaten, apply while you are still moving.
+
+### What decides where you end up?
+
+The destination also depends on the action.
+
+![Four ways a destination is decided: short of the edge of the target circle, away from the center of the target, the way you are facing, and a chosen location or placed object](/images/posts/actionlens/move-dest-en.png "Illustration. Not to scale")
+
+| Destination is based on | Examples | What the measurements showed |
+|---|---|---|
+| The edge of the target's hitbox (target circle) | Onslaught, Primal Rend, Shadowstride, Corps-a-corps | Your center stops about 0.5m short of the edge |
+| Away from the center of the target | Displacement (15m), Repelling Shot (10m), Hissatsu: Yaten (10m) | You move straight away from the target even when facing sideways. The distance counts from where you used it |
+| In front of or behind you | En Avant (10m forward), Smudge (15m forward), Elusive Jump (15m back) | The direction of the target does not matter |
+| A chosen location | Shukuchi | You land exactly on the chosen location |
+| The position of a placed object | Regress (Hellsgate), Between the Lines (Ley Lines) | You land exactly on the position in the use request |
+| No movement | High Jump | It looks like a jump, but the client position does not change |
+
+Measuring targets of different sizes showed that gap closers use **the edge, not the center, of the target**. You stop 1.5m from the center of an enemy with a 1m radius, and 9.5m from the center of an enemy with a 9m radius. Both are 0.5m from the edge.
+
+The difference in direction matters when you react in a hurry. Displacement takes you away from the target, but Elusive Jump takes you **behind your own body**. In a measurement with my back to the enemy, it jumped toward the enemy.
+
+### Reading the values, and what is still unknown
+
+{{< term_card term="How to read movement values" tone="lavender" >}}
+- **Every time is based on measurements**: all 28 actions were measured in the game
+- **The `(reference value)` mark**: the action was measured fewer than 10 times. The value is not a calculation or a guess, but it may change with more measurements. So far only Onslaught, with 17 uses, has no mark
+- **Times shown as a range**: the measurements varied by more than 0.03s. A value such as `about 0.08-0.16s` runs from the lowest to the highest
+{{< /term_card >}}
+
+The measurements were taken at level 100, on one network connection, with other plugins loaded that can affect how input is handled. Positions were checked once per frame, so there is an error of about one frame (up to about 0.03s).
+
+These conditions are **unverified**:
+
+- Connections with high latency, and setups without other plugins
+- Places with height differences or obstacles
+- Targets that keep moving
+- Thunderclap, Slither and Icarus used on an **ally** (the tooltip says "enemy target")
+- Your position as seen by the server or by other players
+
+> [!WARNING] "I had not moved yet" does not mean you were safe
+> Only the position in your own game client was measured. These values cannot tell you which position an enemy attack or a knockback is judged against.
 
 ## Try it out in the area preview
 
@@ -318,10 +497,10 @@ The standard method uses ImGui and draws on a flat plane at the height of your f
 
 | | Standard (ImGui) | D3D11 (experimental) |
 |---|---|---|
-| Default | Standard for the world display | **Off** (choice not saved) |
-| Slopes and stairs | Not followed | Followed, except steep surfaces |
-| Walls, characters, UI | Drawn in front | Hidden behind |
-| Verification | Display checked in game | Only basics checked in game |
+| Default | Used when you turn on the world display | **Off**. You choose it each time (not saved) |
+| Slopes and stairs | Does not follow them. Draws on a flat plane at the height of your feet | Follows them, except for steep surfaces |
+| Walls, characters and the game UI | Drawn in front | Hidden behind |
+| Verification | Display checked in the game | Only basic operation checked in the game |
 
 Turn on the D3D11 method with "Follow the terrain (experimental)" in the preview. It reads the game's rendering results, so it may not work in some environments or after a game update, and it **could make the game unstable**. Behavior under different resolution and upscaling settings has not been verified. If you have trouble, go back to the standard method.
 
@@ -344,7 +523,7 @@ Turn on the D3D11 method with "Follow the terrain (experimental)" in the preview
 
 Capture a second gear set and choose it under "Compare with (B)" to see two profiles, A and B, side by side. This example uses made-up stats.
 
-| Action | A: more DET | B: more MND | Difference | Change (approx.) |
+| Action | A: more Determination | B: more Mind | Difference | Change (approx.) |
 |---|---|---|---|---|
 | Cure II | 62.11k | 63.01k | +0.90k | +1.4% |
 | Medica III (total) | 89.78k | 91.09k | +1.31k | +1.5% |
@@ -375,12 +554,12 @@ Open the settings with `/actionlens`. At the top you can turn the tooltip inform
 
 | Tab | What you can do |
 |---|---|
-| Display | Choose figures, estimated healing, delays and movement skills |
-| Detailed view | Choose alignment, evidence, conditions and notes |
+| Display | Choose whether to show area figures, estimated healing, application delay, countdown timing, movement skills and more |
+| Detailed view | Choose whether to align values, and whether to show the calculation basis, detailed conditions, supplementary notes and glossary |
 | Legend | See what the colors and symbols mean |
 | Glossary | See what the terms in tooltips mean |
-| Manage settings | Copy, load or reset settings, with a review first |
-| Developer | See the commands; left-click a name to copy it |
+| Manage settings | Copy, load or reset all settings, with a review of what will change before you apply it |
+| Developer | See the list of commands. Left-click a command name to copy it |
 
 If you are not sure, keep the defaults. If there is too much information, turn off what you do not need on the Display tab. If you want to know the reasons, switch to Detailed.
 
@@ -400,10 +579,10 @@ ActionLens keeps different kinds of numbers apart.
 
 | Type | Examples in ActionLens |
 |---|---|
-| Theoretical | Potency totals, single-target and AoE comparisons |
+| Theoretical | Totals from description potency, single-target and AoE comparisons, relative potency |
 | Estimated | Healing and barrier amounts calculated from stats |
-| Measured | Application delay, movement times, some tick counts |
-| Unverified | Line widths, barrier absorption, anything marked unverified |
+| Measured | Application delay, movement skill times, some tick counts, and the times behind the countdown timing |
+| Unverified | Some dimensions such as line width, how much a barrier really absorbs, and anything marked as unverified |
 
 There are other limits too.
 
@@ -434,7 +613,7 @@ Areas and potencies come from the game data and descriptions. Where the data is 
 
 ## Closing
 
-Start with the job you usually play and hover over an AoE action you use often. You may find that the target count you had in mind is different at your current level.
+Start with the job you usually play and hover over an AoE action you use often. You may find that the target count you had in mind is different at your current level. If you play a tank or melee job, try comparing the start and end times of your usual gap closers.
 
 I hope it helps when you are getting back into a job, checking your actions under level sync, or getting a feel for your healing.
 
