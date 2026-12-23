@@ -189,11 +189,11 @@ ActionLens does the arithmetic you would otherwise do in your head.
 
 | Type | Example | Total shown |
 |---|---|---|
-| Falloff | Shoha | 640, then 384 each; total 1024 with 2, 1408 with 3 |
+| Falloff | Shoha | 640, others 384; 1024 with 2, 1408 with 3 |
 | Multiple hits | Dream Within a Dream | 540 (180 × 3 hits) |
 | Damage over time | Dia | 935 (85 initial + 85 ×10 ticks) [assumed] |
 | Heal over time | Medica III | 1125 (250 initial + 175 ×5 ticks) [assumed] |
-| Placed heal | Asylum | 990 (110 on placement + 110 ×8 ticks) [measured] |
+| Placed heal | Asylum | 990 (110 initial + 110 ×8 ticks) [measured] |
 
 For effects over time, the thing to watch is the **number of ticks**. Descriptions give only a duration, and the actual number of ticks can vary by action. A mark therefore shows where the number comes from.
 
