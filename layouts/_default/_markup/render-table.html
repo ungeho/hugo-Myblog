@@ -1,0 +1,42 @@
+{{- /*
+  表のセルを、文字数の目安(全角=1、半角=0.58)で3種類に分ける。
+    cell-short  … 常に折り返さない(記号、数値、短い名前)
+    cell-medium … PCでは折り返さない
+    cell-long   … 折り返す。ただし列がつぶれないように最低幅を持つ
+  幅の決め方は assets/css/common/post-single.css の「表」を参照。
+*/ -}}
+{{- $cols := 0 -}}
+{{- range .THead }}{{ $cols = math.Max $cols (len .) }}{{ end -}}
+{{- define "_markup/table-cell-class" -}}
+  {{- /* 数式はTeXの命令と記号を除いて数える */ -}}
+  {{- $text := . | plainify | htmlUnescape | strings.TrimSpace -}}
+  {{- if strings.Contains $text "$" -}}
+    {{- $text = $text | replaceRE `\\[a-zA-Z]+` "x" | replaceRE `[${}_^\\ ]` "" -}}
+  {{- end -}}
+  {{- $half := $text | replaceRE `[\x{2460}-\x{24FF}\x{2E80}-\x{9FFF}\x{F900}-\x{FAFF}\x{FF00}-\x{FF60}]` "" | strings.RuneCount -}}
+  {{- $width := add (sub (strings.RuneCount $text) $half) (mul $half 0.58) -}}
+  {{- /* 数式だけのセルは、式の途中で折り返さない */ -}}
+  {{- if or (le $width 5.0) (findRE `^\$[^$]+\$$` (. | plainify | htmlUnescape | strings.TrimSpace)) }}cell-short{{ else if le $width 9.0 }}cell-medium{{ else }}cell-long{{ end -}}
+{{- end -}}
+<div class="table-scroll">
+<table{{ if ge $cols 7 }} class="table-dense"{{ end }}>
+  <thead>
+    {{- range .THead }}
+    <tr>
+      {{- range . }}
+      <th class="{{ template "_markup/table-cell-class" .Text }}"{{ with .Alignment }} style="text-align: {{ . }}"{{ end }}>{{ .Text }}</th>
+      {{- end }}
+    </tr>
+    {{- end }}
+  </thead>
+  <tbody>
+    {{- range .TBody }}
+    <tr>
+      {{- range . }}
+      <td class="{{ template "_markup/table-cell-class" .Text }}"{{ with .Alignment }} style="text-align: {{ . }}"{{ end }}>{{ .Text }}</td>
+      {{- end }}
+    </tr>
+    {{- end }}
+  </tbody>
+</table>
+</div>

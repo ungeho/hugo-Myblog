@@ -502,7 +502,124 @@ const wrapTables = () => {
     wrapper.appendChild(table);
   });
 
+  document.querySelectorAll(".table-scroll > table").forEach(addTableBreaks);
   setupScrollableTables();
+};
+
+// Japanese has no spaces, so mark word boundaries in table cells with <wbr>.
+// Together with "word-break: keep-all" this wraps only between words.
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+const HIRAGANA = /[\u3040-\u309f]/;
+const KATAKANA = /[\u30a0-\u30ff]/;
+const KANJI = /[\u3400-\u9fff]/;
+
+// The dictionary cuts unknown katakana names at random but usually gets the last
+// word right ("...jump", "...step"), so a katakana run may break only before its
+// last word (three or more letters, not the ending "-shon"). Kanji compounds may
+// break when they have five or more letters.
+const isCompoundBoundary = (words, i) => {
+  const pure = (script, word) => word && [...word].every((char) => script.test(char));
+  const script = [KATAKANA, KANJI].find((item) => pure(item, words[i]) && pure(item, words[i - 1]));
+  if (!script) {
+    return false;
+  }
+  let start = i;
+  let end = i;
+  while (pure(script, words[start - 1])) start -= 1;
+  while (pure(script, words[end])) end += 1;
+  const head = words.slice(start, i).join("");
+  const tail = words.slice(i, end).join("");
+  if (script === KATAKANA) {
+    return end === i + 1 && head.length >= 3 && tail.length >= 3 && tail !== "\u30b7\u30e7\u30f3";
+  }
+  return head.length + tail.length >= 5;
+};
+
+const canBreakBetween = (before, segment, after, isCompound) => {
+  const last = before.slice(-1);
+  const first = segment[0];
+  const opening = /[(\uff08\u300c\u300e\u3010]/;
+  if (opening.test(last)) {
+    return false;
+  }
+  if (opening.test(first)) {
+    return before.length >= 3;
+  }
+  if (!CJK.test(first) && !CJK.test(last)) {
+    return false;
+  }
+  if (/[\u3001\u3002\u30fb\uff09\u300d\u300f\u3011]/.test(last)) {
+    return true;
+  }
+  // "...ni|kaku": one kanji plus okurigana after a particle starts a new word.
+  if (before.length >= 2 && HIRAGANA.test(last) && !/[\u304a\u3054]/.test(last) && /^[\u3400-\u9fff]+[\u3040-\u309f]/.test(segment + after)) {
+    return true;
+  }
+  // "yaku" (about) belongs to the number after it.
+  if (last === "\u7d04") {
+    return false;
+  }
+  if (segment === "\u7d04" && HIRAGANA.test(last)) {
+    return true;
+  }
+  // Keep counters and one-letter prefixes/suffixes with their word.
+  if (before.length < 2 || segment.length < 2 || /[0-9]/.test(last)) {
+    return false;
+  }
+  // Particles and verb endings stay with the word before them.
+  if (HIRAGANA.test(first)) {
+    return segment.length >= 3;
+  }
+  // Inside a katakana or kanji run, break only a clear compound.
+  if ([KATAKANA, KANJI].some((script) => script.test(first) && script.test(last))) {
+    return isCompound;
+  }
+  return true;
+};
+
+const addTableBreaks = (table) => {
+  if (!window.Intl?.Segmenter || table.classList.contains("table-segmented")) {
+    return;
+  }
+
+  const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+  const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    nodes.push(walker.currentNode);
+  }
+
+  nodes.forEach((node) => {
+    const text = node.data;
+    // Leave TeX alone: KaTeX must find its delimiters in one text node.
+    if (
+      !CJK.test(text) ||
+      /[$\\]/.test(text) ||
+      node.parentElement.closest("code, .katex, .cell-short")
+    ) {
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    let chunk = "";
+    const segments = [...segmenter.segment(text)];
+    const words = segments.map(({ segment }) => segment);
+    segments.forEach(({ segment, index, isWordLike }, i) => {
+      if (
+        chunk &&
+        (isWordLike || /[\uff08\u300c\u300e\u3010]/.test(segment)) &&
+        canBreakBetween(chunk, segment, text[index + segment.length] || "", isCompoundBoundary(words, i))
+      ) {
+        fragment.append(chunk, document.createElement("wbr"));
+        chunk = "";
+      }
+      chunk += segment;
+    });
+    fragment.append(chunk);
+    node.replaceWith(fragment);
+  });
+
+  table.classList.add("table-segmented");
 };
 
 const updateScrollableTableState = (wrapper) => {
@@ -660,6 +777,8 @@ const scheduleResizeUpdates = () => {
       postState.resizeTicking = false;
       return;
     }
+
+    document.querySelectorAll(".table-scroll").forEach(updateScrollableTableState);
 
     rebuildSections();
     setupTocAutoOpen();
