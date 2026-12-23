@@ -17,7 +17,8 @@ ogImage = "/images/posts/actionlens/og-en.png"
 
 {{< ai_translation_notice source="/posts/actionlens-intro/" title="AI-assisted English edition" >}}
 I developed `ActionLens` with AI assistance, and AI also helped draft and translate this article.  
-The content was checked against the source code, README and development notes of the first public version (0.1.0.0), released on December 23, 2026.
+The content was checked against the source code, README and development notes of version 0.2.0.0.  
+Version 0.2.0.0 adds [speed-adjusted values](#speed-adjusted-potency) for damage and healing over time.
 {{< /ai_translation_notice >}}
 
 {{< summary title="Quick Summary" >}}
@@ -195,7 +196,7 @@ vs Holy III: 6.22× (3 targets), 5.60× (5 targets)
 ```
 
 > [!IMPORTANT] "Higher potency" does not mean "use this"
-> Comparisons are **theoretical values based only on the potency in the descriptions**. AoE actions are assumed to hit every enemy in the stated count. Buffs, additional effects, resource generation and how often a cooldown is available are not included. Even when a comparison includes damage over time, it leaves out the increase per tick from Spell Speed or Skill Speed. The result does not guarantee an optimal rotation. Treat it as one piece of information.
+> Comparisons are **theoretical values based only on the potency in the descriptions**. AoE actions are assumed to hit every enemy in the stated count. Buffs, additional effects, resource generation and how often a cooldown is available are not included. Even when a comparison includes damage over time, it leaves out the [speed adjustment](#speed-adjusted-potency). The result does not guarantee an optimal rotation. Treat it as one piece of information.
 
 ## Totals for falloff, multiple hits and effects over time
 
@@ -219,8 +220,39 @@ For effects over time, the thing to watch is the **number of ticks**. Descriptio
 
 Totals assume the effect runs to the end. If the enemy dies or leaves the area early, you get less.
 
-> [!NOTE] Speed is not included
-> Each tick of damage over time (DoT) and healing over time (HoT) grows with Spell Speed or Skill Speed. The total potency and total cure potency shown here are **simply the potency in the description multiplied by the number of ticks and added up**, without that increase. They are not the same as the "estimated healing" in the next section.
+### Speed-adjusted potency
+
+Each tick of damage over time (DoT) and healing over time (HoT) grows with Spell Speed or Skill Speed. The totals in the table above are **simply the potency in the description multiplied by the number of ticks and added up**, without that increase.
+
+Since version 0.2.0.0, ActionLens also shows **the total with the increase from your current stats** below them. Here is Medica III (White Mage at Lv100, assuming 1200 Spell Speed):
+
+```text
+Total cure potency: 1125 (250 initial + 175 ×5 over time) [assumed]
+Speed-adjusted cure potency: 1156.5 [assumed]
+Spell Speed adjustment +3.6%
+```
+
+Only the 175 ×5 over time grows. The initial 250 stays the same.
+
+The stat depends on the type of action.
+
+| Effect | Stat used |
+|---|---|
+| DoT from weaponskills (such as Higanbana) | Skill Speed |
+| DoT from spells (such as Dia) | Spell Speed |
+| HoT from healers and casters | Spell Speed |
+| HoT from physical jobs (such as Aurora) | Spell Speed (**provisional**) |
+| DoT from physical jobs' abilities (such as Salted Earth and Doton) | Undetermined, so **on hold** |
+
+The DoT rules come from the official descriptions and published material. **They have not been measured in the game.** For HoTs, only some healer actions have been checked against measurements.
+
+{{< term_card term="On hold and provisional" tone="mint" >}}
+- **On hold**: it is unverified whether, or by which stat, the action is adjusted. **It does not mean there is no adjustment**
+- **Provisional**: calculated with a tentative rule based on the official descriptions. It has not been measured on physical jobs
+{{< /term_card >}}
+
+> [!NOTE] Treat it as a guide
+> This is a potency equivalent, not actual damage or healing. The comparisons of single-target and AoE actions and the relative potency do not include it. If you do not need it, turn it off on the Display tab of the settings.
 
 ## Estimated healing and barriers
 
@@ -249,16 +281,21 @@ Adloquium    Est. healing: 23.29k ± 0.70k
 
 ### How it differs from "Total cure potency"
 
-Estimated healing is not just the total cure potency converted into HP. **Each HoT tick includes the speed bonus.**
+Estimated healing is not just the total cure potency converted into HP. **Each HoT tick includes the same speed bonus as the speed-adjusted cure potency.**
 
 | Shown as | Medica III example | Speed bonus |
 |---|---|---|
 | Total cure potency | 1125 (250 initial + 175 ×5 over time) | Not included. Stays the same whatever your stats are |
+| Speed-adjusted cure potency | 1156.5 | Included in the 175 ×5 over time |
 | Estimated healing | 89.78k ± 4.13k | Included in the 175 ×5 over time, but not in the 250 initial |
 
 This example assumes 1200 Spell Speed, which makes the healing over time 1.036 times as large.
 
-Healers and casters use Spell Speed, and other jobs use Skill Speed. The result was consistent with measurements on healers, but the effect of Skill Speed is unverified. ActionLens does not estimate DoT damage, so it never shows a DoT value that includes the speed bonus.
+The bonus is already included, so there is no need to apply it to the estimate again.
+
+HoTs use Spell Speed on every job. This was consistent with measurements on healers, but it is unverified on physical jobs, so their estimates are marked `[unverified conditions]` (version 0.1.0.0 used Skill Speed for physical jobs). ActionLens does not estimate DoT damage. For DoTs, it goes only as far as the speed-adjusted potency.
+
+Estimated healing is not shown for actions your current job or level cannot use.
 
 ### What can be estimated
 
@@ -554,7 +591,7 @@ Open the settings with `/actionlens`. At the top you can turn the tooltip inform
 
 | Tab | What you can do |
 |---|---|
-| Display | Choose whether to show area figures, estimated healing, application delay, countdown timing, movement skills and more |
+| Display | Choose whether to show area figures, estimated healing, speed-adjusted potency, application delay, countdown timing, movement skills and more |
 | Detailed view | Choose whether to align values, and whether to show the calculation basis, detailed conditions, supplementary notes and glossary |
 | Legend | See what the colors and symbols mean |
 | Glossary | See what the terms in tooltips mean |
@@ -579,17 +616,17 @@ ActionLens keeps different kinds of numbers apart.
 
 | Type | Examples in ActionLens |
 |---|---|
-| Theoretical | Totals from description potency, single-target and AoE comparisons, relative potency |
+| Theoretical | Totals from description potency, speed-adjusted potency, single-target and AoE comparisons, relative potency |
 | Estimated | Healing and barrier amounts calculated from stats |
 | Measured | Application delay, movement skill times, some tick counts, and the times behind the countdown timing |
-| Unverified | Some dimensions such as line width, how much a barrier really absorbs, and anything marked as unverified |
+| Unverified | Some dimensions such as line width, the stat behind physical jobs' HoTs, the speed adjustment of actions shown as "on hold", how much a barrier really absorbs, and anything marked as unverified |
 
 There are other limits too.
 
 - Whether the areas match the actual hit detection has not been measured
 - Only representative actions of each feature have been checked in the game. Some combinations, including the English display and the cross hotbar, are unverified
 - PvP actions are not covered
-- The first version targets game version 2026.11.25 and Dalamud API 15
+- Version 0.2.0.0 targets game version 2026.11.25 and Dalamud API 15
 
 ## Questions you may have
 
