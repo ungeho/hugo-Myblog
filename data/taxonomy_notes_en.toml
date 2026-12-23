@@ -14,6 +14,9 @@ description = "A quiet series of raid notes, coordinate helpers, settings, and s
 [series."FFXIV Waymark Presets"]
 description = "A series that organizes FFXIV field marker presets for Waymark Preset Plugin together with import notes, screenshots, and code blocks that are easy to revisit."
 
+[series."Dalamud Plugins"]
+description = "A series introducing the Dalamud plugins I develop for FFXIV: why I made them, how to install and use them, and how far their numbers have been verified."
+
 [series."数学とプログラミング"]
 description = "A series that connects the fun of mathematics with practical ways to think about it in code."
 
