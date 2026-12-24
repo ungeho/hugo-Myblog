@@ -50,6 +50,9 @@ You can work most of this out, look it up or measure it yourself. But doing so a
 
 So I made a plugin that **puts the information you need right where you are already looking**. The goal is to make actions easier to understand. It does not play for you or tell you which button to press next.
 
+> [!TIP] If you just want the basics first
+> To quickly grasp area shapes and combo order on a new job, or one you have not played for a while, try [SimpleLens](/en/posts/simplelens-intro/), which replaces the description with icons. Its article explains [how the two differ](/en/posts/simplelens-intro/#how-it-differs-from-actionlens).
+
 > [!NOTE] About the images in this article
 > There are no in-game screenshots in this article. Every image is one of the following, as noted in its caption.
 >
@@ -640,6 +643,10 @@ No. It covers only the actions you use yourself, and enemy attacks are out of sc
 
 {{< faq q="Where do I report a problem?" >}}
 Please use [GitHub Issues](https://github.com/ungeho/ActionLens/issues). Include the ActionLens version, job, level and action name, and if possible the output of `/actionlens json`. Before attaching an image, check that it does not show character names or chat. Please do not send reports to the Dalamud or XIVLauncher developers.
+{{< /faq >}}
+
+{{< faq q="Can I use it together with SimpleLens?" >}}
+You can keep both installed. They use the same tooltip, so [SimpleLens](/en/posts/simplelens-intro/) stops its own display automatically while ActionLens is enabled, and resumes when you disable ActionLens.
 {{< /faq >}}
 
 ## About development

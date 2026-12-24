@@ -50,6 +50,9 @@ FFXIVのTooltipには、スキルの威力も範囲も書いてあります。�
 
 そこで、**スキルを見ているその場所に、判断の材料を足す**プラグインを作りました。目的はスキルを理解しやすくすることで、代わりに操作したり、次に押すボタンを教えたりするものではありません。
 
+> [!TIP] まず使い方だけを知りたい人へ
+> 初めてのジョブや久しぶりのジョブで、範囲の形とコンボの順番だけをすばやくつかみたいときは、説明文をアイコンに置き換える[SimpleLens](/posts/simplelens-intro/)が向いています。違いは[SimpleLensの記事](/posts/simplelens-intro/#actionlensとの違い)にまとめました。
+
 > [!NOTE] この記事の画像について
 > この記事に、ゲーム内のスクリーンショットはありません。画像は次の2種類で、それぞれの説明文に書いてあります。
 >
@@ -640,6 +643,10 @@ Tooltipの補足は、戦闘中でも表示されます。戦闘中に使えな�
 
 {{< faq q="表示がおかしいときは、どこに報告すればいいですか？" >}}
 [GitHubのIssues](https://github.com/ungeho/ActionLens/issues)にお願いします。ActionLensのバージョン、ジョブ、レベル、アクション名と、できれば `/actionlens json` の内容を添えてもらえると助かります。画像を付けるときは、キャラクター名やチャットが写っていないか確かめてください。DalamudやXIVLauncherの開発元には送らないでください。
+{{< /faq >}}
+
+{{< faq q="SimpleLensと一緒に使えますか？" >}}
+両方を入れておけます。同じTooltipを使うので、ActionLensが有効な間は、[SimpleLens](/posts/simplelens-intro/)が自動で表示を止めます。ActionLensを無効にすると、SimpleLensの簡易表示が再開します。
 {{< /faq >}}
 
 ## 開発について
