@@ -18,7 +18,7 @@ ogImage = "/images/posts/actionlens/og-ja.png"
 {{< update_note date="AI補助で執筆" tone="blue" >}}
 AIの補助を受けて開発した `ActionLens` を、同じくAIの補助で記事にまとめました。  
 内容は、バージョン0.2.0.0のソースコード・README・開発記録で確認しています。  
-0.2.0.0では、継続ダメージ・継続回復に[速度の補正を反映した値](#速度補正後の相当威力相当回復力)が加わりました。
+0.2.0.0では、継続ダメージ・継続回復に[速度の補正を反映した値](/posts/actionlens-intro/#速度補正後の相当威力相当回復力)が加わりました。
 {{< /update_note >}}
 
 {{< summary title="この記事のポイント" >}}
